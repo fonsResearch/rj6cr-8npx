@@ -1,0 +1,3 @@
+(executable
+ (name xcheck_chip)
+ (libraries base stdio hardcaml spec spec_xcheck chip_rtl))

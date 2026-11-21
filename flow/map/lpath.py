@@ -72,12 +72,22 @@ if os.environ.get('OUTPUTS'):
             for n in bases.get(b, []):
                 dcell = drv[n]
                 a = arr(dcell)[0] if cells[dcell][0] not in seq else 0
-                res.append((a, o))
+                res.append((a, o, dcell))
     best = {}
-    for a, o in res:
-        best[o] = max(best.get(o, 0), a)
-    for o, a in sorted(best.items(), key=lambda kv: -kv[1])[:top_n]:
-        print(f"{a:4d} cells: to output {o}")
+    for a, o, dcell in res:
+        if a > best.get(o, (0, None))[0]:
+            best[o] = (a, dcell)
+    def start_of(x):
+        last = None
+        while x is not None:
+            nxt = arr(x)[1]
+            if nxt is None:
+                return last
+            last = nxt[1]; x = nxt[0]
+        return last
+    for o, (a, dcell) in sorted(best.items(), key=lambda kv: -kv[1][0])[:top_n]:
+        st = start_of(dcell) if cells[dcell][0] not in seq else None
+        print(f"{a:4d} cells: to output {o} from {nm(st) if st else '?'}")
     sys.exit(0)
 named = lambda n: not n.startswith('_') and not n.startswith('\\_')
 seen = set()

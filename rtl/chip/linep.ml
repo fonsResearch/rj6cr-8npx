@@ -99,6 +99,36 @@ let resp_check (_ : cfg) (w : Signal.t W.t) ~en ~at_end =
       }))
 ;;
 
+(* The response-rule test of a stored bit (resp_check with at_end false), with the match and CRC
+   conditions computed from the receiver state before the bit was stored, for both values of the
+   bit, and selected with the bit: the same function, without the bit's decode in front of the
+   comparators (doc/decisions/chip_rtl.md, C2). *)
+let resp_check_spec (_ : cfg) (w : Signal.t W.t) ~en ~b ~hist0 ~hist1 ~crc0 ~crc1 =
+  List.fold [ 0; 1 ] ~init:w ~f:(fun w k ->
+    let l = w.c.line in
+    let q = U.nth l.resp k in
+    let ctl = q.ctl in
+    let pos_ok = mux (select ctl 3 2) [ vdd; l.r_cnt ==: q.pos; l.r_cnt >=: q.pos; vdd ] in
+    let ml = select ctl 9 6 in
+    let ml = mux2 (ml >:. 8) (U.k 4 8) ml in
+    let lowmask = mux ml (List.init 16 ~f:(fun i -> U.k 8 ((1 lsl Int.min i 8) - 1))) in
+    let m = select q.mtch 15 8 &: lowmask in
+    let ok hist crc =
+      (~:(bit ctl 4) |: (crc ==: lc w 6)) &: ((select hist 7 0 ^: select q.mtch 7 0) &: m ==:. 0)
+    in
+    let cond = mux2 b (ok hist1 crc1) (ok hist0 crc0) in
+    let fire = en &: lsb ctl &: ~:(bit ctl 5) &: ~:(l.q_pv) &: pos_ok &: cond in
+    let w = ev w ~en:fire (9 + k) in
+    setl w (fun l ->
+      { l with
+        q_pv = U.upd fire l.q_pv vdd
+      ; q_pk = U.upd fire l.q_pk (if k = 0 then gnd else vdd)
+      ; resp =
+          U.set l.resp k
+            { q with fired = U.upd fire q.fired vdd; ctl = U.upd (fire &: bit ctl 1) ctl (ctl &: ~:(U.k 14 1)) }
+      }))
+;;
+
 let frame_end (g : cfg) (w : Signal.t W.t) ~en =
   let l = w.c.line in
   let w = push_word g w ~en:(en &: (select l.r_cnt 3 0 <>:. 0)) (srl l.r_cnt 4) l.r_sh in
@@ -230,6 +260,7 @@ let receiver (ctx : ctx) (g : cfg) (w : Signal.t W.t) ~cmd =
       let stored = kept &: ~:(due &: bit endc 1) in
       w_if stored w (fun w ->
         let l = w.c.line in
+        let l_pre = l in
         let run1, last1 = track ~ones_:g.ones_ ~run:l.r_run ~last:l.r_last b in
         let hist = select l.r_hist 14 0 @: b in
         let w = setl w (fun l -> { l with r_run = run1; r_last = last1; r_hist = hist }) in
@@ -254,7 +285,12 @@ let receiver (ctx : ctx) (g : cfg) (w : Signal.t W.t) ~cmd =
           let w = push_word g w ~en:full (srl cnt1 4 -:. 1) sh1 in
           let w = setl w (fun l -> { l with r_sh = U.upd full l.r_sh (zero 16) }) in
           let w = ev w ~en:vdd 0 in
-          let w = resp_check g w ~en:vdd ~at_end:false in
+          let crc_en0 = l_pre.r_cnt >=: uresize g.rx_skip 14 &: prot in
+          let crc_of bv = mux2 crc_en0 (U.crc_bit_msb l_pre.r_crc g.poly bv) l_pre.r_crc in
+          let w =
+            resp_check_spec g w ~en:vdd ~b ~hist0:(select l_pre.r_hist 14 0 @: gnd)
+              ~hist1:(select l_pre.r_hist 14 0 @: vdd) ~crc0:(crc_of gnd) ~crc1:(crc_of vdd)
+          in
           let limit = cnt1 ==:. 0x3FF0 in
           let w = setl w (fun l -> { l with r_err = U.upd limit l.r_err (l.r_err |:. 2) }) in
           let len_end = ~:limit &: bit endc 3 &: (cnt1 ==: select (lc w 14) 13 0) in

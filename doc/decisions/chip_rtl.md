@@ -27,6 +27,7 @@ working state at one block boundary (`rtl/chip/probe.ml`) to measure the depth b
 | # | change | effect (measured) | equivalence argument |
 |---|---|---|---|
 | C1 | one execute stage for the three threads, after the three timing blocks; in slot s thread (s + 1) mod 4 executes, none in slot 2 | area 663,839 to 548,832 um2 (-17.3 %); longest path 97 to 103 cells | below |
+| C2 | the response-rule test of a stored bit computed for both values of the bit from the receiver state before the store, selected with the bit (V4 with latency 0) | line unit 76 to 78 cells: no gain on its own, because the receiver in front of it is as deep (section 3); kept for the receiver rewrite | same function: the test reads the history with the bit shifted in, the CRC after the bit under the same enable, and the count after the store; only the bit-dependent terms are duplicated |
 
 C1. In the specification circuit thread k's execute runs between its own timing block and thread
 k + 1's. The shared stage runs after all three timing blocks. This is the same function because an
@@ -48,6 +49,21 @@ Longest paths in cells on the slow library, measured with `CHIP_CUT` at block bo
 | thread timing blocks | 52 to 53 for most thread fields, 66 to 69 for `t_int` | deadline compare against now + 1, the commit check on the forwarded rule state, fire, `t_int` update with the period |
 | shared execute | about 40 more, 93 in all | decode, register read, ALU and deadline arithmetic after the timing results |
 | faults, trace, host | at most 38 | |
+
+The line unit's path starts at the receive pin's glitch-filter setting (`filt`), runs through
+this cycle's synchronised pins (`pv`), the receive-pin select, edge detection, phase correction,
+the strobe compare, decoding, destuffing, the store with its window checks (`push_word`) and the
+response test. Each stage reads the result of the one before, but nearly every term depends only on
+registers; only the pin value and the edge derived from it arrive late. The chip receiver is
+therefore to be written as all register-only terms in parallel (for example the strobe for both the
+corrected and the uncorrected phase) selected by the late pin value and edge (estimate: 25 to 30
+cells). The same approach applies to the timing block and the execute stage.
+
+Lockstep of the chip with C1 and C2 against the reference model, full campaigns of `log/xcheck.md`
+(same seeds and sizes, `rtl/chip/xcheck/xcheck_chip.exe`): 88 sessions, 7,106,408 cycles, 0
+mismatches, 0 port conflicts, 0 memory words differing; the frames campaign fires response rule 0
+364 times and rule 1 132 times. The 2-session `dune test` of the chip fires none, so C2 is covered by
+the campaigns only.
 
 Budget: about 53 cells. Planned restructurings, in order: the line unit's response test for both
 values of the received bit (V4); a parallel verdict merge; the deadline compare and the period add

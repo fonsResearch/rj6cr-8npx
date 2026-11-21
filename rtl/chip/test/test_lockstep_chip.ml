@@ -12,6 +12,7 @@ let%expect_test "chip RTL in lockstep with the reference model" =
     ; "rules", { Stim.rules = true; trace = true; line = false; fuzz = false; frames = false; directed = false; run = 30 }
     ; "frames", { Stim.rules = true; trace = true; line = false; fuzz = false; frames = true; directed = false; run = 40 }
     ; "fuzz", { Stim.rules = true; trace = true; line = true; fuzz = true; frames = false; directed = false; run = 40 }
+    ; "directed", { Stim.rules = false; trace = true; line = false; fuzz = false; frames = false; directed = true; run = 20 }
     ];
   [%expect {|
     circuit under test: chip_core
@@ -27,5 +28,8 @@ let%expect_test "chip RTL in lockstep with the reference model" =
     fuzz: 2 runs, 140299 cycles, 0 mismatches, 0 port conflicts, 0 memory words differ
       coverage: fault LATE 6, fault PCBOUND 8, fault PINOWN 13, fetch 6066, line drives 154, line rx stuff error 6, line tx begin 1, line tx bit 29, line tx end 1, pad change 121, trace record 3600, wait cycle 98
       ops fetched: 15 of 48 kinds; not fetched: NOP ALU ALUI SHV CRC LD LDX STX JMP JAL JR DJNZ BBIT BPIN HALT TRAP PDIR PINR PINM PDRM PINI PDRI INSC PINRD TNOW TADDI TADDR TPERI TPERR WAITS PUSH IOR IOW
+    directed: 2 runs, 176607 cycles, 0 mismatches, 0 port conflicts, 0 memory words differ
+      coverage: fault LATE 4, fetch 37268, line drives 7051, line rx bit 928, line rx crc good 13, line rx end 13, line rx start 13, line tx begin 23, line tx bit 1688, line tx end 23, pad change 2137, pad change while a rule repairs 1499, rule repaired 1, trace record 4399
+      ops fetched: 8 of 48 kinds; not fetched: NOP ALU SHI SHV CRC LD LDX ST STX JAL JR BR BRI DJNZ BPIN BST HALT TRAP PDIR PINR PINM PDRM PINI PDRI OUTS OUTSC INS INSC PINRD TADDR TPERI TPERR TGET TSET WAITP WAITS PULL IOR IOW IOWI
     |}]
 ;;
