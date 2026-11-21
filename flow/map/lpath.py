@@ -1,7 +1,7 @@
 """Longest combinational paths, in cells, between flip-flops of a Yosys-mapped netlist.
 usage: lpath.py LIBERTY MAPPED.v [N]. Register names come from the netlist's assign statements, so the
 Hardcaml state wires must be named (Of_signal.wires ~named:true)."""
-import re, sys, collections
+import re, sys, collections, os
 lib, net = sys.argv[1], sys.argv[2]
 top_n = int(sys.argv[3]) if len(sys.argv) > 3 else 5
 L = open(lib).read()
@@ -56,6 +56,29 @@ for c, (typ, conns) in cells.items():
             d = drv.get(n)
             if d and cells[d][0] not in seq: ends.append((arr(d)[0], c, p, n, d))
 ends.sort(reverse=True)
+if os.environ.get('OUTPUTS'):
+    # output ports as endpoints (CHIP_CUT builds): driven directly or through an assign
+    prefix = os.environ.get('OUTPUTS')
+    outnames = [o for o in re.findall(r'\n\s*output\s+(?:\[[^\]]*\]\s*)?(\\?[\w$]+)\s*;', V) if o.startswith(prefix)]
+    rhs_of = {}
+    for a, b in re.findall(r'\n\s*assign\s+(\\?[\w$]+)\s*=\s*(\\?[\w$]+)\s*;', V):
+        rhs_of[a] = b
+    bases = collections.defaultdict(list)
+    for n in drv:
+        bases[n.split('[')[0]].append(n)
+    res = []
+    for o in outnames:
+        for b in {o, rhs_of.get(o, o)}:
+            for n in bases.get(b, []):
+                dcell = drv[n]
+                a = arr(dcell)[0] if cells[dcell][0] not in seq else 0
+                res.append((a, o))
+    best = {}
+    for a, o in res:
+        best[o] = max(best.get(o, 0), a)
+    for o, a in sorted(best.items(), key=lambda kv: -kv[1])[:top_n]:
+        print(f"{a:4d} cells: to output {o}")
+    sys.exit(0)
 named = lambda n: not n.startswith('_') and not n.startswith('\\_')
 seen = set()
 for depth, c, p, n, d in ends:
@@ -74,4 +97,15 @@ for depth, c, p, n, d in ends:
     q_end = [nn for pp, nn in cells[c][1].items() if pp in outs[cells[c][0]]]
     start = path[-2] if len(path) >= 2 else '?'
     print(f"{depth:4d} cells: from {nm(start)} to {nm(q_end[0]) if q_end else c}")
+    if os.environ.get('DETAIL') and len(seen) == 1:
+        # named nets along the worst path, start to end, with the cell count at each
+        x = d; trail = []
+        while x is not None:
+            a, nxt = arr(x)
+            outs_x = [nn for pp, nn in cells[x][1].items() if pp in outs[cells[x][0]]]
+            trail.append((a, cells[x][0], nm(outs_x[0]) if outs_x else '?'))
+            x = nxt[0] if nxt else None
+        for a, typ, n_ in reversed(trail):
+            if not n_.startswith('_'):
+                print(f"      {a:4d} {typ:24s} {n_}")
     if len(seen) >= top_n: break

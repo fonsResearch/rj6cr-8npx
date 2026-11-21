@@ -1,0 +1,3 @@
+(executable
+ (name emit_chip)
+ (libraries base hardcaml chip_rtl))

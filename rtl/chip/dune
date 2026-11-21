@@ -1,0 +1,8 @@
+; Chip RTL: the specification circuit restructured for area and timing, with the same state
+; encoding (spec/circuit/state.ml), so that one clock of the chip equals one clock of the
+; specification circuit for every state and input.
+(library
+ (name chip_rtl)
+ (libraries base hardcaml spec)
+ (preprocess
+  (pps ppx_hardcaml)))

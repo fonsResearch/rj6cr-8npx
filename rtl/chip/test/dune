@@ -1,0 +1,6 @@
+(library
+ (name chip_rtl_test)
+ (libraries base stdio hardcaml spec spec_circuit spec_xcheck chip_rtl)
+ (inline_tests)
+ (preprocess
+  (pps ppx_expect)))

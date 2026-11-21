@@ -127,11 +127,29 @@ type t =
   ; cov : (string, int) Hashtbl.t (* coverage counters, from the model *)
   }
 
-let circuit = lazy (Top.circuit ~debug:true ())
+(* The circuit under test: the specification circuit unless [set_circuit] names another one with
+   the same ports (clock, clear, pad, prog_dout, data_dout, the outputs and the dbg_* registers). *)
+let circuit_maker = ref (fun () -> Top.circuit ~debug:true ())
+let circuit_cache = ref None
+
+let set_circuit f =
+  circuit_maker := f;
+  circuit_cache := None
+;;
+
+let circuit () =
+  match !circuit_cache with
+  | Some c -> c
+  | None ->
+    let c = !circuit_maker () in
+    circuit_cache := Some c;
+    c
+;;
+
 let names = S.Chip.map S.Chip.port_names_and_widths ~f:(fun (n, w) -> "dbg_" ^ n, w)
 
 let create () =
-  let sim = Cyclesim.create (Lazy.force circuit) in
+  let sim = Cyclesim.create (circuit ()) in
   let t =
     { model = Model.create (); sim; prog = Array.make 512 0; data = Array.make 1024 0; prog_dout = 0; data_dout = 0
     ; cycles = 0; mismatches = []; port_conflicts = 0; ports = Hashtbl.create 1024; cov = Hashtbl.create 64 }
