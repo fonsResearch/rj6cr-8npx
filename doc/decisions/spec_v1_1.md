@@ -66,6 +66,10 @@ V4. The line unit is pipelined inside: its outputs (pins, symbols, verdicts, mem
     of its stages. The number is the same for every output so that the unit's internal timing is
     unchanged relative to itself.
 
+    Resolved 2026-11-21 (user decision, section 6): the number is 0. The line unit keeps the timing of
+    `line.md`; the chip evaluates the response rules for both values of the received bit from
+    registered state and selects with the decoded bit.
+
 ## 3. What changes for a program or a host
 
 | item | v1.0 | v1.1 |
@@ -101,3 +105,24 @@ automaton, a violation, the RULE fault of the owner, all in one cycle (`log/dept
 chose to run the automaton one cycle behind its events (V3 above) over a speculative chip structure
 and over signing this path off at the typical corner only. After the change the chain through the
 automaton is gone; the deepest chain is a thread's own timing and execute (`log/depth_v1_1.md`).
+
+Correction, same day. The level counts above came from a count over the word-level Hardcaml graph,
+which charges every conditional update of a record (`w_if`, `U.upd`) to all bits of every field, also
+to the bits the update leaves unchanged; synthesis removes those. It overstates depth: it gives 510
+levels for the v1.0 skeleton whose routed worst path is 39.06 ns, about 100 cells. Measured instead on
+netlists mapped with the TT flow's ABC script at the slow corner (`flow/map/map_timing.sh`,
+`log/depth_v1_1.md` 5): before the amendment the longest path was the automaton chain (from a pin's
+filter configuration through wire event, violation and RULE fault, 93 cells); after it, the
+specification circuit's forwarded automaton step through a thread's commit check and execute (97
+cells). The specification circuit forwards the whole step; the chip needs only active and count
+below the minimum. The user kept the amendment on this evidence.
+
+## 6. Resolution of V4, 2026-11-21
+
+Measured on the word-level count with its false paths removed, the line unit is at most 112 levels
+except the response-rule test, which tests the bit stored in the same cycle (145 to 162). Its inputs
+other than that bit are registered, so the chip computes the test for both values of the bit and
+selects late. The user chose this (latency 0, no change of `line.md`) over testing the rules one
+cycle later (reply with delay 0 three cycles after the sample instead of two) and over a uniform
+output delay. On the netlists of section 5 the line unit is not among the longest paths.
+

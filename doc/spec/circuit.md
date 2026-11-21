@@ -102,7 +102,8 @@ that remain inside one cycle:
    v1.0 place of the rule engine (`Rules.capture`).
 3. The pad merge: commits on own pins, the line unit's override, the safe pattern (V2).
 4. The verdict merge: candidates of the line unit, threads 0 to 2 and the rule engine, first wins (V2).
-5. Inside the line unit, its whole bit-level pipeline (V4, open).
+5. Inside the line unit: receiver, response rules, transmitter and pad override in one cycle (V4,
+   latency 0). The chip evaluates the response-rule test for both values of the received bit.
 
 The trace and the host now run in the order trace, host, so that the host's writes land after the
 trace's own update; the trace's view of EMIT is the registered `trace.em_*` of the previous cycle.

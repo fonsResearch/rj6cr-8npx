@@ -11,9 +11,8 @@ Every statement below is implemented in the model; section 9 lists the tests and
 **Visibility (v1.1).** The line unit is a block (`spec_v1_1.md`, V1); it already runs on the register
 values at the start of the cycle (v1.0). Writes by its owner thread (IOW) or the host to line unit
 registers are seen by every reader from the next cycle; the owner's status word is taken at the start
-of the cycle as before. Open: the unit's internal pipeline (V4) and its fixed output latency are fixed
-after the depth of its stages is measured on the v1.1 circuit; until then this document describes the
-unit without it.
+of the cycle as before. The unit has no internal pipeline: V4 is resolved with a latency of 0, and every
+timing in this document holds as written (`spec_v1_1.md` 6).
 
 ## 1. Ownership and access
 

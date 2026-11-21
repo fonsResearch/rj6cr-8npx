@@ -37,7 +37,7 @@ end
 (* [debug]: also output every register, as the model has it after the previous cycle *)
 let create ?(debug = false) (i : Signal.t I.t) =
   let spec = Reg_spec.create ~clock:i.clock ~clear:i.clear () in
-  let q = State.Chip.Of_signal.wires () in
+  let q = State.Chip.Of_signal.wires ~named:true () in
   let next, t, _ = Step.step q ~pad:i.pad ~prog_dout:i.prog_dout ~data_dout:i.data_dout in
   let regs =
     State.Chip.map2 next State.reset ~f:(fun d rv ->
