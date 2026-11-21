@@ -226,3 +226,58 @@ let%expect_test "an automaton verdict is recorded and acted on in the cycle afte
     start of cycle 75: first fail rule 0 max at cycle 72; thread 0 fault RULE 0
     |}]
 ;;
+
+(* V3 (v1.1): the commit check of cycle n uses the rule state after the automaton's step of cycle
+   n - 1 (forwarded); a host or IOR read of a rule register in cycle n returns the register, which
+   holds the state after the step of cycle n - 2. Rule 0 starts on the commit that raises P9. *)
+let%expect_test "rule registers: what the commit check uses and what a read returns" =
+  let chip = setup "TNOW 10\nPINV 1, 9 @at\nHALT\n" in
+  Model.set_rule chip 0 ~start:(c_rise 9) ~stop:(c_fall 9) ();
+  for _ = 1 to 20 do
+    let n = chip.Model.now in
+    let fw = Model.copy_chip chip in
+    Model.rules_step fw;
+    if n >= 11 && n <= 16
+    then
+      Printf.printf "start of cycle %d: P9 %d; active for the commit check %b; register 0x86 reads %d\n" n
+        (level chip 9) fw.rules.(0).active (Model.reg_peek chip 0x86 land 1);
+    Model.step chip ~pad:0
+  done;
+  [%expect {|
+    start of cycle 11: P9 0; active for the commit check false; register 0x86 reads 0
+    start of cycle 12: P9 0; active for the commit check false; register 0x86 reads 0
+    start of cycle 13: P9 0; active for the commit check false; register 0x86 reads 0
+    start of cycle 14: P9 1; active for the commit check true; register 0x86 reads 0
+    start of cycle 15: P9 1; active for the commit check true; register 0x86 reads 1
+    start of cycle 16: P9 1; active for the commit check true; register 0x86 reads 1
+    |}]
+;;
+
+(* V1 and V3 (v1.1): thread 1 waits for status bit 4 (a FAIL is recorded). Thread 0's late response
+   violates a maximum in cycle 72; the automaton records it during cycle 73 (cycle 72 as its time),
+   and thread 1 reads the status bit as it is at the start of a cycle. *)
+let%expect_test "a FAIL reaches a waiting thread's status bit in the cycle after it is recorded" =
+  let chip = setup "WAITP rise, 19, 0, 0, 1, 0\nTADDI 50\nPINV 1, 9 @at\nHALT\n" in
+  let w1 = Asm.assemble "WAITS 1, 4, 0, 0, 0, 0\nHALT\n" in
+  Model.set_window chip 1 ~pbase:64 ~psize:(Array.length w1) ~dbase:256 ~dsize:256;
+  assert (Model.load_thread chip 1 w1);
+  Model.start chip 1 ~pc:0;
+  Model.set_rule chip 0 ~policy:0 ~owner:0 ~max:30 ~start:(w_rise 19) ~stop:(c_rise 9) ();
+  for _ = 1 to 200 do
+    let n = chip.Model.now in
+    if n >= 72 && n <= 78
+    then
+      Printf.printf "start of cycle %d: first fail %s; thread 1 %s\n" n (verdict chip.first_fail)
+        (state_name chip.th.(1));
+    Model.step chip ~pad:(if n >= 40 then 1 lsl 19 else 0)
+  done;
+  [%expect {|
+    start of cycle 72: first fail none; thread 1 wait
+    start of cycle 73: first fail none; thread 1 wait
+    start of cycle 74: first fail rule 0 max at cycle 72; thread 1 wait
+    start of cycle 75: first fail rule 0 max at cycle 72; thread 1 run
+    start of cycle 76: first fail rule 0 max at cycle 72; thread 1 run
+    start of cycle 77: first fail rule 0 max at cycle 72; thread 1 run
+    start of cycle 78: first fail rule 0 max at cycle 72; thread 1 run
+    |}]
+;;

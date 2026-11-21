@@ -177,6 +177,9 @@ are the part that can be dropped or kept only for some slots; that is decided wi
 | maximum: a late response is a fail | FAIL of kind maximum in the cycle the length exceeds it |
 | attribution on a shared open-drain line | the peer's and our own low pulses are told apart |
 | rule measurements are readable by a thread | I/O registers 0x20.. |
+| an automaton verdict is recorded and acted on in the cycle after its event (v1.1) | a maximum exceeded in cycle 72: FAIL with cycle 72 and the RULE fault both seen from cycle 74 (from 73 in v1.1 as first written) |
+| rule registers: what the commit check uses and what a read returns (v1.1) | commit in cycle 13: the commit check sees the rule active from cycle 14, a read of register 0x86 from cycle 15 |
+| a FAIL reaches a waiting thread's status bit in the cycle after it is recorded (v1.1) | FAIL recorded during cycle 73; a thread in WAITS on bit 4 runs from cycle 75 |
 
 ## 12. Open points
 
